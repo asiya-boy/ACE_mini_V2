@@ -19,6 +19,7 @@ try { settings = { ...settings, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'ut
 const saveSettings = () => fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2));
 
 let sock = null;
+let connected = false;
 const msgStore = new Map();
 const jid = n => (n || '').replace(/[^0-9]/g, '') + '@s.whatsapp.net';
 const isOwner = sender => settings.ownerNumber && sender.startsWith(settings.ownerNumber.replace(/[^0-9]/g, ''));
@@ -37,10 +38,12 @@ async function connectBot(pairNumber, res) {
 
   sock.ev.on('connection.update', async ({ connection, lastDisconnect }) => {
     if (connection === 'open') {
+      connected = true;
       console.log(settings.botName + ' connected');
       if (pairNumber) await sock.sendMessage(jid(pairNumber), { text: `✅ *${settings.botName}* connected!\nSettings: /settings` }).catch(() => {});
     }
     if (connection === 'close') {
+      connected = false;
       const code = lastDisconnect?.error?.output?.statusCode;
       if (code !== DisconnectReason.loggedOut) setTimeout(() => connectBot(), 3000);
       else fs.rmSync(AUTH_DIR, { recursive: true, force: true });
@@ -65,7 +68,6 @@ async function connectBot(pairNumber, res) {
         const sender = msg.key.participant || from;
         const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
 
-        // anti-delete
         const proto = msg.message.protocolMessage;
         if (settings.antiDelete && proto?.type === 0 && proto.key) {
           const old = msgStore.get(proto.key.id);
@@ -76,7 +78,6 @@ async function connectBot(pairNumber, res) {
           continue;
         }
 
-        // status seen / react
         if (from === 'status@broadcast') {
           if (settings.autoStatusSeen) await sock.readMessages([msg.key]).catch(() => {});
           if (settings.autoStatusReact) await sock.sendMessage(from, { react: { text: '❤️', key: msg.key } }, { statusJidList: [sender] }).catch(() => {});
@@ -117,7 +118,7 @@ const auth = (req, res, next) => {
     return res.status(401).json({ error: 'Wrong password' });
   next();
 };
-app.get('/api/settings', auth, (req, res) => res.json(settings));
+app.get('/api/settings', auth, (req, res) => res.json({ ...settings, connected }));
 app.post('/api/settings', auth, (req, res) => {
   const b = req.body || {};
   if (['private', 'inbox', 'group'].includes(b.mode)) settings.mode = b.mode;
@@ -131,31 +132,73 @@ app.post('/api/settings', auth, (req, res) => {
 });
 app.post('/api/restart', auth, (req, res) => { res.json({ ok: true }); setTimeout(() => process.exit(0), 500); });
 
-app.get('/settings', (req, res) => res.send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bot Settings</title><style>body{font-family:sans-serif;background:#0b0b12;color:#fff;padding:20px;max-width:480px;margin:auto}
-input,select,button{width:100%;padding:12px;margin:6px 0 14px;border-radius:10px;border:1px solid #333;background:#171724;color:#fff;box-sizing:border-box}
-button{background:#7c3aed;font-weight:bold}label{font-size:14px;opacity:.85}.row{display:flex;justify-content:space-between;align-items:center}
-.row input{width:auto;transform:scale(1.4)}</style>
-<h2>♠️ Bot Settings</h2>
-<label>Password</label><input id="pw" type="password">
-<button onclick="load()">Login / Load</button>
+app.get('/settings', (req, res) => res.send(`<!doctype html><html><head>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>ACE MINI V2 | Control Panel</title>
+<style>
+*{box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif}
+body{margin:0;min-height:100vh;color:#fff;padding:24px 16px 40px;
+background:radial-gradient(600px 300px at 20% 0%,rgba(124,58,237,.45),transparent),
+radial-gradient(600px 300px at 90% 20%,rgba(6,182,212,.35),transparent),#05050d}
+body:before{content:'';position:fixed;inset:0;pointer-events:none;
+background:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),
+linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:42px 42px}
+.wrap{max-width:480px;margin:auto;position:relative}
+.logo{text-align:center;font-size:54px;filter:drop-shadow(0 0 18px #7c3aed)}
+h1{text-align:center;margin:4px 0 2px;letter-spacing:3px;font-size:28px;
+background:linear-gradient(90deg,#a78bfa,#22d3ee);-webkit-background-clip:text;color:transparent}
+.sub{text-align:center;opacity:.6;font-size:12px;letter-spacing:4px;margin-bottom:18px}
+.card{background:rgba(255,255,255,.05);border:1px solid rgba(167,139,250,.35);border-radius:20px;
+padding:20px;backdrop-filter:blur(14px);box-shadow:0 0 35px rgba(124,58,237,.25)}
+.status{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.35);
+border:1px solid rgba(255,255,255,.1);padding:12px 14px;border-radius:14px;margin-bottom:18px;font-size:14px}
+.dot{width:11px;height:11px;border-radius:50%;background:#ef4444;box-shadow:0 0 12px #ef4444}
+.dot.on{background:#22c55e;box-shadow:0 0 12px #22c55e}
+label{display:block;font-size:12px;letter-spacing:2px;opacity:.7;margin:14px 0 6px;text-transform:uppercase}
+input,select{width:100%;padding:13px;border-radius:12px;border:1px solid rgba(255,255,255,.15);
+background:rgba(0,0,0,.4);color:#fff;font-size:15px;outline:none}
+input:focus,select:focus{border-color:#22d3ee;box-shadow:0 0 0 3px rgba(34,211,238,.2)}
+button{width:100%;padding:14px;margin-top:18px;border:0;border-radius:12px;cursor:pointer;
+font-weight:800;letter-spacing:1px;color:#fff;background:linear-gradient(90deg,#7c3aed,#06b6d4);
+box-shadow:0 6px 24px rgba(124,58,237,.45)}
+button:active{transform:scale(.98)}
+.danger{background:linear-gradient(90deg,#dc2626,#f97316);box-shadow:0 6px 24px rgba(220,38,38,.4)}
+.row{display:flex;justify-content:space-between;align-items:center;padding:13px 2px;
+border-bottom:1px solid rgba(255,255,255,.07);font-size:15px}
+.switch{position:relative;width:52px;height:28px;flex:none}
+.switch input{display:none}
+.track{position:absolute;inset:0;background:#2a2a3d;border-radius:99px;transition:.25s;cursor:pointer}
+.track:before{content:'';position:absolute;width:22px;height:22px;left:3px;top:3px;
+background:#fff;border-radius:50%;transition:.25s}
+.switch input:checked + .track{background:linear-gradient(90deg,#7c3aed,#06b6d4);box-shadow:0 0 14px rgba(34,211,238,.6)}
+.switch input:checked + .track:before{transform:translateX(24px)}
+#out{text-align:center;min-height:20px;color:#22d3ee;font-size:14px}
+.foot{text-align:center;opacity:.4;font-size:11px;letter-spacing:2px;margin-top:18px}
+</style></head><body><div class="wrap">
+<div class="logo">♠️</div><h1>ACE MINI V2</h1><div class="sub">CONTROL PANEL</div>
+<div class="card">
+<div class="status"><span class="dot" id="dot"></span><span id="st">Bot status: login to check</span></div>
+<label>Admin Password</label><input id="pw" type="password" placeholder="••••••••">
+<button onclick="load()">⚡ LOGIN / LOAD</button>
 <div id="form" style="display:none">
-<label>Mode</label><select id="mode"><option>private</option><option>inbox</option><option>group</option></select>
+<label>Bot Mode</label><select id="mode"><option>private</option><option>inbox</option><option>group</option></select>
 <label>Bot Name</label><input id="botName">
-<label>Owner Number (9477...)</label><input id="ownerNumber">
+<label>Owner Number</label><input id="ownerNumber" placeholder="9477xxxxxxx">
 <label>Prefix</label><select id="prefix"><option>.</option><option>*</option><option>/</option><option>-</option><option>+</option></select>
 <label>Bot Logo URL</label><input id="logo" placeholder="https://...jpg">
-<div class="row"><span>Auto Status Seen</span><input type="checkbox" id="autoStatusSeen"></div>
-<div class="row"><span>Auto Status React</span><input type="checkbox" id="autoStatusReact"></div>
-<div class="row"><span>Anti-Delete</span><input type="checkbox" id="antiDelete"></div>
-<div class="row"><span>Welcome</span><input type="checkbox" id="welcome"></div>
-<button onclick="save()">💾 Save Settings</button>
-<button style="background:#dc2626" onclick="restart()">🔄 Restart Bot</button>
-</div><p id="out"></p>
+<div class="row"><span>👁️ Auto Status Seen</span><label class="switch"><input type="checkbox" id="autoStatusSeen"><span class="track"></span></label></div>
+<div class="row"><span>❤️ Auto Status React</span><label class="switch"><input type="checkbox" id="autoStatusReact"><span class="track"></span></label></div>
+<div class="row"><span>🗑️ Anti-Delete</span><label class="switch"><input type="checkbox" id="antiDelete"><span class="track"></span></label></div>
+<div class="row"><span>👋 Welcome Message</span><label class="switch"><input type="checkbox" id="welcome"><span class="track"></span></label></div>
+<button onclick="save()">💾 SAVE SETTINGS</button>
+<button class="danger" onclick="restart()">🔄 RESTART BOT</button>
+</div><p id="out"></p></div>
+<div class="foot">POWERED BY ACE MINI V2</div></div>
 <script>
 const H=()=>({'Content-Type':'application/json','x-admin-password':pw.value});
 async function load(){let r=await fetch('/api/settings',{headers:H()});let s=await r.json();
-if(!r.ok)return out.textContent=s.error;form.style.display='block';
+if(!r.ok)return out.textContent='❌ '+s.error;form.style.display='block';
+dot.className='dot'+(s.connected?' on':'');
+st.textContent='Bot status: '+(s.connected?'🟢 ONLINE':'🔴 OFFLINE - pair karanna');
 for(let k of['mode','botName','ownerNumber','prefix','logo'])document.getElementById(k).value=s[k]||'';
 for(let k of['autoStatusSeen','autoStatusReact','antiDelete','welcome'])document.getElementById(k).checked=!!s[k];
 out.textContent='Loaded ✅'}
@@ -165,7 +208,7 @@ let r=await fetch('/api/settings',{method:'POST',headers:H(),body:JSON.stringify
 out.textContent=r.ok?'Saved ✅':'Error ❌'}
 async function restart(){if(!confirm('Restart bot?'))return;
 await fetch('/api/restart',{method:'POST',headers:H()});out.textContent='Restarting... 30s inna'}
-</script>`));
+</script></body></html>`));
 
 const PORT = process.env.PORT || 9090;
 app.listen(PORT, () => console.log('ACE MINI V2 running on port ' + PORT));
