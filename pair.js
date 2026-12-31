@@ -251,8 +251,8 @@ body{margin:0;min-height:100vh;color:#0ff;background:#000;overflow-x:hidden;padd
 #matrix{position:fixed;inset:0;z-index:0;opacity:.55}
 .wrap{max-width:470px;margin:auto;position:relative;z-index:2}
 .logoWrap{text-align:center;margin-top:8px}
-.logoWrap img{width:190px;height:190px;object-fit:cover;border-radius:50%;
-border:3px solid #0ff;animation:pulse 2s infinite,floaty 3s ease-in-out infinite}
+.logoWrap img{width:270px;max-width:85vw;height:auto;object-fit:contain;border-radius:18px;
+border:2px solid #0ff;animation:pulse 2s infinite,floaty 3s ease-in-out infinite}
 @keyframes pulse{0%,100%{box-shadow:0 0 18px #0ff,0 0 45px #7c3aed}50%{box-shadow:0 0 38px #0ff,0 0 90px #7c3aed}}
 @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
 h1{text-align:center;font-size:34px;letter-spacing:5px;margin:14px 0 2px;color:#fff;
