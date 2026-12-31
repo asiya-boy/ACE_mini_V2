@@ -1,6 +1,7 @@
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const P = require('pino');
 const { default: makeWASocket, useMultiFileAuthState, fetchLatestBaileysVersion, delay, DisconnectReason } = require('@whiskeysockets/baileys');
 
@@ -20,6 +21,7 @@ const saveSettings = () => fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settin
 
 let sock = null;
 let connected = false;
+let otp = { code: '', expires: 0 };
 const msgStore = new Map();
 const jid = n => (n || '').replace(/[^0-9]/g, '') + '@s.whatsapp.net';
 const isOwner = sender => settings.ownerNumber && sender.startsWith(settings.ownerNumber.replace(/[^0-9]/g, ''));
@@ -89,6 +91,14 @@ async function connectBot(pairNumber, res) {
         const isGroup = from.endsWith('@g.us');
         const owner = isOwner(sender) || msg.key.fromMe;
 
+        // OTP login - owner only, mode eka mokak unath wada
+        if (cmd === 'login') {
+          if (!owner) continue;
+          otp = { code: String(crypto.randomInt(100000, 1000000)), expires: Date.now() + 10 * 60 * 1000 };
+          await sock.sendMessage(from, { text: `🔐 *${settings.botName} Login OTP*\n\n*${otp.code}*\n\nSettings page eke password box ekata meka danna.\nWinadi 10kin expire wenawa.` }, { quoted: msg });
+          continue;
+        }
+
         if (settings.mode === 'private' && !owner) continue;
         if (settings.mode === 'inbox' && isGroup && !owner) continue;
         if (settings.mode === 'group' && !isGroup && !owner) continue;
@@ -96,7 +106,7 @@ async function connectBot(pairNumber, res) {
         if (cmd === 'ping') await sock.sendMessage(from, { text: '🏓 Pong!' }, { quoted: msg });
         if (cmd === 'alive') await sock.sendMessage(from, { text: `✅ *${settings.botName}* is alive!` }, { quoted: msg });
         if (cmd === 'menu') {
-          const menu = `♠️ *${settings.botName}*\n\n${settings.prefix}menu\n${settings.prefix}ping\n${settings.prefix}alive\n\nMode: ${settings.mode}`;
+          const menu = `♠️ *${settings.botName}*\n\n${settings.prefix}menu\n${settings.prefix}ping\n${settings.prefix}alive\n${settings.prefix}login\n\nMode: ${settings.mode}`;
           if (settings.logo) await sock.sendMessage(from, { image: { url: settings.logo }, caption: menu }, { quoted: msg });
           else await sock.sendMessage(from, { text: menu }, { quoted: msg });
         }
@@ -114,8 +124,10 @@ app.post('/pair', async (req, res) => {
 });
 
 const auth = (req, res, next) => {
-  if (req.headers['x-admin-password'] !== (process.env.ADMIN_PASSWORD || 'ace123'))
-    return res.status(401).json({ error: 'Wrong password' });
+  const given = req.headers['x-admin-password'] || '';
+  const otpOk = otp.code && given === otp.code && Date.now() < otp.expires;
+  if (given !== (process.env.ADMIN_PASSWORD || 'ace123') && !otpOk)
+    return res.status(401).json({ error: 'Wrong / expired OTP' });
   next();
 };
 app.get('/api/settings', auth, (req, res) => res.json({ ...settings, connected }));
@@ -177,7 +189,7 @@ background:#fff;border-radius:50%;transition:.25s}
 <div class="logo">♠️</div><h1>ACE MINI V2</h1><div class="sub">CONTROL PANEL</div>
 <div class="card">
 <div class="status"><span class="dot" id="dot"></span><span id="st">Bot status: login to check</span></div>
-<label>Admin Password</label><input id="pw" type="password" placeholder="••••••••">
+<label>Login OTP</label><input id="pw" inputmode="numeric" placeholder="Bot ta .login yawala OTP eka ganna">
 <button onclick="load()">⚡ LOGIN / LOAD</button>
 <div id="form" style="display:none">
 <label>Bot Mode</label><select id="mode"><option>private</option><option>inbox</option><option>group</option></select>
