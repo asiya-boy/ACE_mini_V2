@@ -1,7 +1,7 @@
 ﻿module.exports = {
   cmd: 'ping',
   alias: ['p'],
-  desc: 'bot speed balanna',
+  desc: 'Check bot speed',
   run: async ({ msg, reply, settings }) => {
     const speed = Date.now() - (msg.messageTimestamp * 1000);
     const up = process.uptime();

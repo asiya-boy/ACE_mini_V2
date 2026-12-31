@@ -4,7 +4,7 @@ const yts = require('yt-search');
 module.exports = {
   cmd: 'song',
   alias: ['play', 'mp3'],
-  desc: 'song download karanna',
+  desc: 'Download a song',
   run: async ({ sock, msg, from, q, reply, settings }) => {
     if (!q) return reply('🎵 *Usage:* .song <name / youtube link>\nExample: .song shape of you');
     try {
