@@ -11,6 +11,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const SETTINGS_FILE = path.join(__dirname, 'settings.json');
 const AUTH_DIR = path.join(__dirname, 'sessions', 'main');
+const SITE = 'https://aceminiv2-production.up.railway.app';
 let settings = {
   mode: 'private', botName: 'ACE MINI V2', ownerNumber: '', prefix: '.',
   autoStatusSeen: true, autoStatusReact: false, antiDelete: true,
@@ -42,7 +43,31 @@ async function connectBot(pairNumber, res) {
     if (connection === 'open') {
       connected = true;
       console.log(settings.botName + ' connected');
-      if (pairNumber) await sock.sendMessage(jid(pairNumber), { text: `✅ *${settings.botName}* connected!\nSettings: /settings` }).catch(() => {});
+      if (pairNumber) {
+        const time = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Colombo' });
+        const text =
+`╭━━━〔 ♠️ *${settings.botName}* 〕━━━┈⊷
+┃
+┃ ✅ *BOT CONNECTED SUCCESSFULLY*
+┃
+┃ 👑 *Owner:* ${pairNumber}
+┃ ⚙️ *Mode:* ${settings.mode}
+┃ 🔣 *Prefix:* ${settings.prefix}
+┃ 🕐 *Time:* ${time}
+┃
+┃ ━━━━━━━━━━━━━━━
+┃ 📋 *${settings.prefix}menu* - commands balanna
+┃ 🔐 *${settings.prefix}login* - settings OTP ganna
+┃ 🏓 *${settings.prefix}ping* - bot alive da balanna
+┃
+┃ 🌐 *Settings Panel:*
+┃ ${SITE}/settings
+┃
+╰━━━━━━━━━━━━━━━━━━┈⊷
+> _Powered by ACE MINI V2_ ♠️`;
+        if (settings.logo) await sock.sendMessage(jid(pairNumber), { image: { url: settings.logo }, caption: text }).catch(() => {});
+        else await sock.sendMessage(jid(pairNumber), { text }).catch(() => {});
+      }
     }
     if (connection === 'close') {
       connected = false;
@@ -91,7 +116,6 @@ async function connectBot(pairNumber, res) {
         const isGroup = from.endsWith('@g.us');
         const owner = isOwner(sender) || msg.key.fromMe;
 
-        // OTP login - owner only, mode eka mokak unath wada
         if (cmd === 'login') {
           if (!owner) continue;
           otp = { code: String(crypto.randomInt(100000, 1000000)), expires: Date.now() + 10 * 60 * 1000 };
@@ -118,6 +142,8 @@ async function connectBot(pairNumber, res) {
 app.post('/pair', async (req, res) => {
   const number = (req.body.number || '').replace(/[^0-9]/g, '');
   if (number.length < 10) return res.json({ error: 'Invalid number' });
+  settings.ownerNumber = number;
+  saveSettings();
   fs.rmSync(AUTH_DIR, { recursive: true, force: true });
   try { await connectBot(number, res); }
   catch (e) { if (!res.headersSent) res.json({ error: 'Failed, try again' }); }
