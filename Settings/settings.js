@@ -1,0 +1,20 @@
+module.exports = {
+    PREFIX: '.',
+    MODE: 'public',
+    SESSION_ID: '',
+    AUTO_REACT: 'true',
+    AUTO_TYPING: 'false',
+    AUTO_RECORDING: 'false',
+    ALWAYS_ONLINE: 'true',
+    READ_MESSAGE: 'false',
+    READ_CMD: 'true',
+    ANTI_CALL: 'true',
+    ANTI_LINK: 'true',
+    ANTI_BAD: 'false',
+    ANTI_DELETE: 'true',
+    AUTO_STATUS_REPLY: 'true',
+    AUTO_STATUS_MSG: 'false',
+    AUTO_VOICE: 'false',
+    AUTO_REPLY: 'false',
+    DELETEMSGSENDTO: 'me'
+};

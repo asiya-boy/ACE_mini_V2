@@ -1,0 +1,22 @@
+{
+  "name": "ace-mini-v2",
+  "version": "1.0.0",
+  "description": "ACE MINI V2 | Premium WhatsApp Bot Pairing Website",
+  "main": "pair.js",
+  "scripts": {
+    "start": "node pair.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^7.3.1",
+    "axios": "^1.23.0",
+    "express": "^5.3.0",
+    "pino": "^10.4.0"
+  }
+}
