@@ -37,6 +37,7 @@ try {
 let sock = null;
 let connected = false;
 let pendingPair = '';
+let currentQR = '';
 let otp = { code: '', expires: 0 };
 const msgStore = new Map();
 const jid = n => (n || '').replace(/[^0-9]/g, '') + '@s.whatsapp.net';
@@ -46,22 +47,24 @@ const uptime = () => {
   return Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm ' + (s % 60) + 's';
 };
 
-async function connectBot(pairNumber, res) {
+async function connectBot(pairNumber, res, method) {
   if (pairNumber) pendingPair = pairNumber;
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   const { version } = await fetchLatestBaileysVersion();
   sock = makeWASocket({ logger: P({ level: 'silent' }), browser: ['Ubuntu', 'Chrome', '20.0.04'], auth: state, version });
   sock.ev.on('creds.update', saveCreds);
 
-  if (pairNumber && !sock.authState.creds.registered) {
+  if (pairNumber && method !== 'qr' && !sock.authState.creds.registered) {
     await delay(3000);
     const code = await sock.requestPairingCode(pairNumber);
     if (res && !res.headersSent) res.json({ code: code?.match(/.{1,4}/g)?.join('-') || code });
   }
 
-  sock.ev.on('connection.update', async ({ connection, lastDisconnect }) => {
+  sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
+    if (qr) currentQR = qr;
     if (connection === 'open') {
       connected = true;
+      currentQR = '';
       console.log(settings.botName + ' connected');
       if (pendingPair) {
         const pairNumber = pendingPair;
@@ -225,13 +228,91 @@ ${list || 'thama plugins na'}
 
 app.post('/pair', async (req, res) => {
   const number = (req.body.number || '').replace(/[^0-9]/g, '');
+  const method = req.body.method === 'qr' ? 'qr' : 'code';
   if (number.length < 10) return res.json({ error: 'Invalid number' });
   settings.ownerNumber = number;
   saveSettings();
+  currentQR = '';
   fs.rmSync(AUTH_DIR, { recursive: true, force: true });
-  try { await connectBot(number, res); }
-  catch (e) { if (!res.headersSent) res.json({ error: 'Failed, try again' }); }
+  try {
+    if (method === 'qr') { connectBot(number, null, 'qr'); return res.json({ ok: true, method }); }
+    await connectBot(number, res, 'code');
+  } catch (e) { if (!res.headersSent) res.json({ error: 'Failed, try again' }); }
 });
+app.get('/api/qr', (req, res) => res.json({ qr: currentQR, connected }));
+
+app.get('/connect', (req, res) => res.send(`<!doctype html><html><head>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>ACE MINI V2 | Connect</title>
+<style>
+*{box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif}
+body{margin:0;min-height:100vh;color:#fff;padding:24px 16px 40px;
+background:radial-gradient(600px 300px at 20% 0%,rgba(124,58,237,.45),transparent),
+radial-gradient(600px 300px at 90% 20%,rgba(6,182,212,.35),transparent),#05050d}
+.wrap{max-width:460px;margin:auto}
+.logo{text-align:center;font-size:54px;filter:drop-shadow(0 0 18px #7c3aed)}
+h1{text-align:center;margin:4px 0 2px;letter-spacing:3px;font-size:28px;
+background:linear-gradient(90deg,#a78bfa,#22d3ee);-webkit-background-clip:text;color:transparent}
+.sub{text-align:center;opacity:.6;font-size:12px;letter-spacing:4px;margin-bottom:18px}
+.card{background:rgba(255,255,255,.05);border:1px solid rgba(167,139,250,.35);border-radius:20px;
+padding:20px;backdrop-filter:blur(14px);box-shadow:0 0 35px rgba(124,58,237,.25)}
+.tabs{display:flex;gap:10px;margin-bottom:16px}
+.tab{flex:1;padding:13px;border-radius:12px;border:1px solid rgba(255,255,255,.15);
+background:rgba(0,0,0,.4);color:#fff;font-weight:800;cursor:pointer;letter-spacing:1px}
+.tab.on{background:linear-gradient(90deg,#7c3aed,#06b6d4);border-color:transparent;
+box-shadow:0 6px 24px rgba(124,58,237,.45)}
+label{display:block;font-size:12px;letter-spacing:2px;opacity:.7;margin:14px 0 6px;text-transform:uppercase}
+input{width:100%;padding:13px;border-radius:12px;border:1px solid rgba(255,255,255,.15);
+background:rgba(0,0,0,.4);color:#fff;font-size:16px;outline:none}
+.go{width:100%;padding:14px;margin-top:18px;border:0;border-radius:12px;cursor:pointer;
+font-weight:800;letter-spacing:1px;color:#fff;background:linear-gradient(90deg,#7c3aed,#06b6d4)}
+#out{text-align:center;min-height:24px;color:#22d3ee;margin-top:16px}
+#code{text-align:center;font-size:34px;font-weight:900;letter-spacing:4px;margin:10px 0}
+#qrbox{text-align:center;display:none}
+#qrbox img{width:270px;height:270px;background:#fff;padding:10px;border-radius:16px}
+.hint{opacity:.6;font-size:13px;text-align:center;line-height:1.6}
+.foot{text-align:center;opacity:.4;font-size:11px;letter-spacing:2px;margin-top:18px}
+a{color:#22d3ee}
+</style></head><body><div class="wrap">
+<div class="logo">♠️</div><h1>ACE MINI V2</h1><div class="sub">CONNECT BOT</div>
+<div class="card">
+<div class="tabs">
+<button class="tab on" id="tabCode" onclick="setMethod('code')">🔢 PAIR CODE</button>
+<button class="tab" id="tabQr" onclick="setMethod('qr')">📷 QR CODE</button>
+</div>
+<label>WhatsApp Number</label>
+<input id="number" inputmode="numeric" placeholder="9477xxxxxxx">
+<button class="go" onclick="start()">⚡ CONNECT</button>
+<p id="out"></p><div id="code"></div>
+<div id="qrbox"><img id="qrimg"><p class="hint">WhatsApp &gt; Settings &gt; Linked Devices &gt; Link a Device<br>QR eka scan karanna. expire unoth auto aluth ekak ei.</p></div>
+<p class="hint" id="codehint">Pair code: WhatsApp &gt; Linked Devices &gt; Link with phone number instead</p>
+<p class="hint"><a href="/settings">⚙️ Settings Panel</a></p>
+</div><div class="foot">POWERED BY ACE MINI V2</div></div>
+<script>
+let method='code',timer=null;
+function setMethod(m){method=m;
+tabCode.className='tab'+(m==='code'?' on':'');
+tabQr.className='tab'+(m==='qr'?' on':'');
+qrbox.style.display='none';code.textContent='';out.textContent='';
+codehint.style.display=m==='code'?'block':'none'}
+async function start(){
+let n=number.value.replace(/[^0-9]/g,'');
+if(n.length<10)return out.textContent='❌ Number eka hariyata danna, 9477xxxxxxx wage';
+out.textContent='⏳ Poddak inna...';code.textContent='';qrbox.style.display='none';
+let r=await fetch('/pair',{method:'POST',headers:{'Content-Type':'application/json'},
+body:JSON.stringify({number:n,method})});
+let d=await r.json();
+if(d.error)return out.textContent='❌ '+d.error;
+if(method==='code'){out.textContent='✅ Me code eka WhatsApp eke danna:';code.textContent=d.code}
+else{out.textContent='⏳ QR eka hadenawa...';
+clearInterval(timer);
+timer=setInterval(async()=>{
+let q=await (await fetch('/api/qr')).json();
+if(q.connected){clearInterval(timer);qrbox.style.display='none';
+out.textContent='🟢 CONNECTED! WhatsApp eke connected msg eka balanna'}
+else if(q.qr){qrbox.style.display='block';out.textContent='📷 QR eka scan karanna';
+qrimg.src='https://api.qrserver.com/v1/create-qr-code/?size=300x300&data='+encodeURIComponent(q.qr)}
+},2000)}}
+</script></body></html>`));
 
 const auth = (req, res, next) => {
   const given = req.headers['x-admin-password'] || '';
@@ -262,10 +343,7 @@ app.get('/settings', (req, res) => res.send(`<!doctype html><html><head>
 body{margin:0;min-height:100vh;color:#fff;padding:24px 16px 40px;
 background:radial-gradient(600px 300px at 20% 0%,rgba(124,58,237,.45),transparent),
 radial-gradient(600px 300px at 90% 20%,rgba(6,182,212,.35),transparent),#05050d}
-body:before{content:'';position:fixed;inset:0;pointer-events:none;
-background:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),
-linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:42px 42px}
-.wrap{max-width:480px;margin:auto;position:relative}
+.wrap{max-width:480px;margin:auto}
 .logo{text-align:center;font-size:54px;filter:drop-shadow(0 0 18px #7c3aed)}
 h1{text-align:center;margin:4px 0 2px;letter-spacing:3px;font-size:28px;
 background:linear-gradient(90deg,#a78bfa,#22d3ee);-webkit-background-clip:text;color:transparent}
@@ -279,12 +357,9 @@ border:1px solid rgba(255,255,255,.1);padding:12px 14px;border-radius:14px;margi
 label{display:block;font-size:12px;letter-spacing:2px;opacity:.7;margin:14px 0 6px;text-transform:uppercase}
 input,select{width:100%;padding:13px;border-radius:12px;border:1px solid rgba(255,255,255,.15);
 background:rgba(0,0,0,.4);color:#fff;font-size:15px;outline:none}
-input:focus,select:focus{border-color:#22d3ee;box-shadow:0 0 0 3px rgba(34,211,238,.2)}
 button{width:100%;padding:14px;margin-top:18px;border:0;border-radius:12px;cursor:pointer;
-font-weight:800;letter-spacing:1px;color:#fff;background:linear-gradient(90deg,#7c3aed,#06b6d4);
-box-shadow:0 6px 24px rgba(124,58,237,.45)}
-button:active{transform:scale(.98)}
-.danger{background:linear-gradient(90deg,#dc2626,#f97316);box-shadow:0 6px 24px rgba(220,38,38,.4)}
+font-weight:800;letter-spacing:1px;color:#fff;background:linear-gradient(90deg,#7c3aed,#06b6d4)}
+.danger{background:linear-gradient(90deg,#dc2626,#f97316)}
 .row{display:flex;justify-content:space-between;align-items:center;padding:13px 2px;
 border-bottom:1px solid rgba(255,255,255,.07);font-size:15px}
 .switch{position:relative;width:52px;height:28px;flex:none}
@@ -292,10 +367,11 @@ border-bottom:1px solid rgba(255,255,255,.07);font-size:15px}
 .track{position:absolute;inset:0;background:#2a2a3d;border-radius:99px;transition:.25s;cursor:pointer}
 .track:before{content:'';position:absolute;width:22px;height:22px;left:3px;top:3px;
 background:#fff;border-radius:50%;transition:.25s}
-.switch input:checked + .track{background:linear-gradient(90deg,#7c3aed,#06b6d4);box-shadow:0 0 14px rgba(34,211,238,.6)}
+.switch input:checked + .track{background:linear-gradient(90deg,#7c3aed,#06b6d4)}
 .switch input:checked + .track:before{transform:translateX(24px)}
 #out{text-align:center;min-height:20px;color:#22d3ee;font-size:14px}
 .foot{text-align:center;opacity:.4;font-size:11px;letter-spacing:2px;margin-top:18px}
+a{color:#22d3ee}
 </style></head><body><div class="wrap">
 <div class="logo">♠️</div><h1>ACE MINI V2</h1><div class="sub">CONTROL PANEL</div>
 <div class="card">
@@ -315,8 +391,9 @@ background:#fff;border-radius:50%;transition:.25s}
 <div class="row"><span>👋 Welcome Message</span><label class="switch"><input type="checkbox" id="welcome"><span class="track"></span></label></div>
 <button onclick="save()">💾 SAVE SETTINGS</button>
 <button class="danger" onclick="restart()">🔄 RESTART BOT</button>
-</div><p id="out"></p></div>
-<div class="foot">POWERED BY ACE MINI V2</div></div>
+</div><p id="out"></p>
+<p style="text-align:center"><a href="/connect">🔗 Connect Page (QR / Pair Code)</a></p>
+</div><div class="foot">POWERED BY ACE MINI V2</div></div>
 <script>
 const H=()=>({'Content-Type':'application/json','x-admin-password':pw.value});
 async function load(){let r=await fetch('/api/settings',{headers:H()});let s=await r.json();
