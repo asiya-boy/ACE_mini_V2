@@ -250,12 +250,40 @@ function connectPage(req, res) {
 body{margin:0;min-height:100vh;color:#0ff;background:#000;overflow-x:hidden;padding:20px 14px 40px}
 #matrix{position:fixed;inset:0;z-index:0;opacity:.55}
 .wrap{max-width:470px;margin:auto;position:relative;z-index:2}
-.logoWrap{text-align:center;margin-top:8px}
-.logoWrap img{width:270px;max-width:85vw;height:auto;object-fit:contain;border-radius:18px;
-border:2px solid #0ff;animation:pulse 2s infinite,floaty 3s ease-in-out infinite}
-@keyframes pulse{0%,100%{box-shadow:0 0 18px #0ff,0 0 45px #7c3aed}50%{box-shadow:0 0 38px #0ff,0 0 90px #7c3aed}}
-@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
-h1{text-align:center;font-size:34px;letter-spacing:5px;margin:14px 0 2px;color:#fff;
+/* ---- INTRO ---- */
+#intro{position:fixed;inset:0;z-index:99;background:#000;display:flex;flex-direction:column;
+align-items:center;justify-content:center;transition:opacity .7s,visibility .7s}
+#intro.hide{opacity:0;visibility:hidden}
+#intro .spade{font-size:44px;animation:spinIn 1.1s ease both;filter:drop-shadow(0 0 16px #0ff)}
+@keyframes spinIn{from{transform:rotateY(360deg) scale(0);opacity:0}to{transform:none;opacity:1}}
+.ace{display:flex;gap:6px;margin-top:8px}
+.ace span{font-size:88px;font-weight:900;color:#fff;line-height:1;
+text-shadow:0 0 14px #0ff,0 0 42px #7c3aed,0 0 80px #06b6d4;
+animation:letterIn .8s cubic-bezier(.2,1.6,.4,1) both}
+.ace span:nth-child(1){animation-delay:.25s}
+.ace span:nth-child(2){animation-delay:.55s}
+.ace span:nth-child(3){animation-delay:.85s}
+@keyframes letterIn{0%{opacity:0;transform:translateY(70px) rotateX(90deg) scale(.4)}
+60%{opacity:1;transform:translateY(-10px) rotateX(0) scale(1.15)}
+100%{opacity:1;transform:none}}
+.mini{letter-spacing:12px;font-size:17px;color:#a78bfa;margin-top:10px;
+animation:fadeUp .8s 1.25s both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.loadbar{width:210px;height:5px;background:#122;border-radius:99px;margin-top:26px;overflow:hidden;
+animation:fadeUp .6s 1.35s both}
+.loadbar i{display:block;height:100%;width:0;border-radius:99px;
+background:linear-gradient(90deg,#7c3aed,#0ff);box-shadow:0 0 14px #0ff;
+animation:load 1.7s 1.4s ease forwards}
+@keyframes load{to{width:100%}}
+.loadtxt{font-size:11px;letter-spacing:3px;color:#22ff88;margin-top:11px;animation:fadeUp .6s 1.45s both}
+/* ---- PAGE ---- */
+.logoWrap{text-align:center;margin-top:4px}
+.logoWrap img{width:132px;height:132px;object-fit:contain;background:#000;padding:7px;
+border-radius:50%;border:3px solid #0ff;
+animation:pulse 2s infinite,floaty 3s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 16px #0ff,0 0 40px #7c3aed}50%{box-shadow:0 0 34px #0ff,0 0 80px #7c3aed}}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+h1{text-align:center;font-size:32px;letter-spacing:5px;margin:12px 0 2px;color:#fff;
 text-shadow:0 0 12px #0ff,0 0 32px #7c3aed;animation:glitch 2.4s infinite}
 @keyframes glitch{0%,92%,100%{transform:none}94%{transform:translateX(-3px)}96%{transform:translateX(3px)}}
 .sub{text-align:center;letter-spacing:6px;font-size:11px;color:#a78bfa;margin-bottom:16px}
@@ -297,6 +325,13 @@ a{color:#0ff}
 animation:scan 2.2s ease-in-out infinite;margin:12px 0}
 @keyframes scan{0%,100%{opacity:.15;transform:scaleX(.4)}50%{opacity:1;transform:scaleX(1)}}
 </style></head><body>
+<div id="intro">
+<div class="spade">♠️</div>
+<div class="ace"><span>A</span><span>C</span><span>E</span></div>
+<div class="mini">MINI V2</div>
+<div class="loadbar"><i></i></div>
+<div class="loadtxt">LOADING SYSTEM_</div>
+</div>
 <canvas id="matrix"></canvas>
 <div class="wrap">
 <div class="logoWrap"><img src="https://files.catbox.moe/sgmzfn.png" alt="ACE MINI V2"></div>
@@ -317,6 +352,7 @@ animation:scan 2.2s ease-in-out infinite;margin:12px 0}
 <p class="hint"><a href="/settings">[ ⚙ SETTINGS PANEL ]</a></p>
 </div><div class="foot">POWERED BY ACE MINI V2 ♠ AURA_ACE</div></div>
 <script>
+setTimeout(()=>document.getElementById('intro').classList.add('hide'),3400);
 // matrix rain
 const cv=document.getElementById('matrix'),ctx=cv.getContext('2d');
 let cols,drops;const chars='ACE01♠<>/{}#$%&*';
@@ -333,10 +369,11 @@ const lines=['> boot ACE_MINI_V2.sys ........ OK','> loading plugins ...........
 '> matrix core ................ ONLINE','> secure connection .......... READY',
 '> enter number & press PAIR_'];
 let li=0,ci=0,txt='';
-(function type(){const term=document.getElementById('term');
+function type(){const term=document.getElementById('term');
 if(li<lines.length){if(ci<=lines[li].length){term.innerHTML=txt+lines[li].slice(0,ci)+'<span class="cur">█</span>';ci++;setTimeout(type,26)}
 else{txt+=lines[li]+'\\n';li++;ci=0;setTimeout(type,240)}}
-else term.innerHTML=txt+'<span class="cur">█</span>'})();
+else term.innerHTML=txt+'<span class="cur">█</span>'}
+setTimeout(type,3500);
 let timer=null;
 function showChoose(){
 let n=number.value.replace(/[^0-9]/g,'');
