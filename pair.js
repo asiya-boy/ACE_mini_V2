@@ -20,6 +20,16 @@ let settings = {
 try { settings = { ...settings, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) }; } catch {}
 const saveSettings = () => fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2));
 
+// ---- plugin loader ----
+const plugins = [];
+try {
+  for (const file of fs.readdirSync(path.join(__dirname, 'plugins')).filter(f => f.endsWith('.js'))) {
+    const p = require(path.join(__dirname, 'plugins', file));
+    (Array.isArray(p) ? p : [p]).forEach(x => x && x.cmd && plugins.push(x));
+    console.log('plugin loaded:', file);
+  }
+} catch (e) { console.log('no plugins folder yet'); }
+
 let sock = null;
 let connected = false;
 let otp = { code: '', expires: 0 };
@@ -53,6 +63,7 @@ async function connectBot(pairNumber, res) {
 ┃ 👑 *Owner:* ${pairNumber}
 ┃ ⚙️ *Mode:* ${settings.mode}
 ┃ 🔣 *Prefix:* ${settings.prefix}
+┃ 🧩 *Plugins:* ${plugins.length} commands
 ┃ 🕐 *Time:* ${time}
 ┃
 ┃ ━━━━━━━━━━━━━━━
@@ -112,14 +123,18 @@ async function connectBot(pairNumber, res) {
         }
 
         if (!text.startsWith(settings.prefix)) continue;
-        const cmd = text.slice(settings.prefix.length).trim().split(/\s+/)[0].toLowerCase();
+        const parts = text.slice(settings.prefix.length).trim().split(/\s+/);
+        const cmd = parts[0].toLowerCase();
+        const args = parts.slice(1);
+        const q = args.join(' ');
         const isGroup = from.endsWith('@g.us');
         const owner = isOwner(sender) || msg.key.fromMe;
+        const reply = t => sock.sendMessage(from, { text: t }, { quoted: msg });
 
         if (cmd === 'login') {
           if (!owner) continue;
           otp = { code: String(crypto.randomInt(100000, 1000000)), expires: Date.now() + 10 * 60 * 1000 };
-          await sock.sendMessage(from, { text: `🔐 *${settings.botName} Login OTP*\n\n*${otp.code}*\n\nSettings page eke password box ekata meka danna.\nWinadi 10kin expire wenawa.` }, { quoted: msg });
+          await reply(`🔐 *${settings.botName} Login OTP*\n\n*${otp.code}*\n\nSettings page eke password box ekata meka danna.\nWinadi 10kin expire wenawa.`);
           continue;
         }
 
@@ -127,13 +142,33 @@ async function connectBot(pairNumber, res) {
         if (settings.mode === 'inbox' && isGroup && !owner) continue;
         if (settings.mode === 'group' && !isGroup && !owner) continue;
 
-        if (cmd === 'ping') await sock.sendMessage(from, { text: '🏓 Pong!' }, { quoted: msg });
-        if (cmd === 'alive') await sock.sendMessage(from, { text: `✅ *${settings.botName}* is alive!` }, { quoted: msg });
+        if (cmd === 'ping') { await reply('🏓 Pong!'); continue; }
+        if (cmd === 'alive') { await reply(`✅ *${settings.botName}* is alive!`); continue; }
         if (cmd === 'menu') {
-          const menu = `♠️ *${settings.botName}*\n\n${settings.prefix}menu\n${settings.prefix}ping\n${settings.prefix}alive\n${settings.prefix}login\n\nMode: ${settings.mode}`;
+          const list = plugins.map(p => `${settings.prefix}${p.cmd}${p.desc ? ' - ' + p.desc : ''}`).join('\n');
+          const menu =
+`╭━━━〔 ♠️ *${settings.botName}* 〕━━━┈⊷
+┃ 👑 *Owner:* ${settings.ownerNumber || '-'}
+┃ ⚙️ *Mode:* ${settings.mode} | *Prefix:* ${settings.prefix}
+╰━━━━━━━━━━━━━━━━━━┈⊷
+
+*📌 MAIN*
+${settings.prefix}menu
+${settings.prefix}ping
+${settings.prefix}alive
+${settings.prefix}login
+
+*🧩 PLUGINS (${plugins.length})*
+${list || 'thama plugins na'}
+
+> _Powered by ACE MINI V2_ ♠️`;
           if (settings.logo) await sock.sendMessage(from, { image: { url: settings.logo }, caption: menu }, { quoted: msg });
-          else await sock.sendMessage(from, { text: menu }, { quoted: msg });
+          else await reply(menu);
+          continue;
         }
+
+        const plugin = plugins.find(p => p.cmd === cmd || (p.alias || []).includes(cmd));
+        if (plugin) await plugin.run({ sock, msg, from, sender, args, q, reply, settings, isGroup, owner });
       } catch (e) { console.log('msg error', e.message); }
     }
   });
