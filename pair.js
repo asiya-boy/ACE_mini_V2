@@ -7,6 +7,7 @@ const { default: makeWASocket, useMultiFileAuthState, fetchLatestBaileysVersion,
 
 const app = express();
 app.use(express.json());
+app.get(['/', '/connect'], connectPage);
 app.use(express.static(path.join(__dirname, 'public')));
 
 fs.mkdirSync(path.join(__dirname, 'sessions'), { recursive: true });
@@ -241,7 +242,8 @@ app.post('/pair', async (req, res) => {
 });
 app.get('/api/qr', (req, res) => res.json({ qr: currentQR, connected }));
 
-app.get('/connect', (req, res) => res.send(`<!doctype html><html><head>
+function connectPage(req, res) {
+  res.send(`<!doctype html><html><head>
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>ACE MINI V2 | Connect</title>
 <style>
 *{box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif}
@@ -255,16 +257,18 @@ background:linear-gradient(90deg,#a78bfa,#22d3ee);-webkit-background-clip:text;c
 .sub{text-align:center;opacity:.6;font-size:12px;letter-spacing:4px;margin-bottom:18px}
 .card{background:rgba(255,255,255,.05);border:1px solid rgba(167,139,250,.35);border-radius:20px;
 padding:20px;backdrop-filter:blur(14px);box-shadow:0 0 35px rgba(124,58,237,.25)}
-.tabs{display:flex;gap:10px;margin-bottom:16px}
-.tab{flex:1;padding:13px;border-radius:12px;border:1px solid rgba(255,255,255,.15);
-background:rgba(0,0,0,.4);color:#fff;font-weight:800;cursor:pointer;letter-spacing:1px}
-.tab.on{background:linear-gradient(90deg,#7c3aed,#06b6d4);border-color:transparent;
-box-shadow:0 6px 24px rgba(124,58,237,.45)}
 label{display:block;font-size:12px;letter-spacing:2px;opacity:.7;margin:14px 0 6px;text-transform:uppercase}
 input{width:100%;padding:13px;border-radius:12px;border:1px solid rgba(255,255,255,.15);
 background:rgba(0,0,0,.4);color:#fff;font-size:16px;outline:none}
-.go{width:100%;padding:14px;margin-top:18px;border:0;border-radius:12px;cursor:pointer;
-font-weight:800;letter-spacing:1px;color:#fff;background:linear-gradient(90deg,#7c3aed,#06b6d4)}
+.go{width:100%;padding:15px;margin-top:18px;border:0;border-radius:12px;cursor:pointer;
+font-weight:900;letter-spacing:2px;color:#fff;font-size:16px;
+background:linear-gradient(90deg,#7c3aed,#06b6d4);box-shadow:0 6px 24px rgba(124,58,237,.45)}
+#choose{display:none;margin-top:18px}
+#choose p{text-align:center;opacity:.8;margin:0 0 12px}
+.opt{width:100%;padding:16px;margin-top:10px;border-radius:14px;cursor:pointer;color:#fff;
+border:1px solid rgba(167,139,250,.5);background:rgba(0,0,0,.4);font-size:16px;font-weight:800}
+.opt small{display:block;font-weight:400;opacity:.6;margin-top:4px;font-size:12px}
+.opt:active{background:linear-gradient(90deg,#7c3aed,#06b6d4)}
 #out{text-align:center;min-height:24px;color:#22d3ee;margin-top:16px}
 #code{text-align:center;font-size:34px;font-weight:900;letter-spacing:4px;margin:10px 0}
 #qrbox{text-align:center;display:none}
@@ -275,28 +279,27 @@ a{color:#22d3ee}
 </style></head><body><div class="wrap">
 <div class="logo">♠️</div><h1>ACE MINI V2</h1><div class="sub">CONNECT BOT</div>
 <div class="card">
-<div class="tabs">
-<button class="tab on" id="tabCode" onclick="setMethod('code')">🔢 PAIR CODE</button>
-<button class="tab" id="tabQr" onclick="setMethod('qr')">📷 QR CODE</button>
-</div>
 <label>WhatsApp Number</label>
 <input id="number" inputmode="numeric" placeholder="9477xxxxxxx">
-<button class="go" onclick="start()">⚡ CONNECT</button>
+<button class="go" id="pairBtn" onclick="showChoose()">🔗 PAIR</button>
+<div id="choose">
+<p>Kohomada connect karanne?</p>
+<button class="opt" onclick="start('code')">🔢 PAIR CODE<small>Code ekak WhatsApp eke gahanna</small></button>
+<button class="opt" onclick="start('qr')">📷 QR CODE<small>QR eka scan karanna</small></button>
+</div>
 <p id="out"></p><div id="code"></div>
 <div id="qrbox"><img id="qrimg"><p class="hint">WhatsApp &gt; Settings &gt; Linked Devices &gt; Link a Device<br>QR eka scan karanna. expire unoth auto aluth ekak ei.</p></div>
-<p class="hint" id="codehint">Pair code: WhatsApp &gt; Linked Devices &gt; Link with phone number instead</p>
 <p class="hint"><a href="/settings">⚙️ Settings Panel</a></p>
 </div><div class="foot">POWERED BY ACE MINI V2</div></div>
 <script>
-let method='code',timer=null;
-function setMethod(m){method=m;
-tabCode.className='tab'+(m==='code'?' on':'');
-tabQr.className='tab'+(m==='qr'?' on':'');
-qrbox.style.display='none';code.textContent='';out.textContent='';
-codehint.style.display=m==='code'?'block':'none'}
-async function start(){
+let timer=null;
+function showChoose(){
 let n=number.value.replace(/[^0-9]/g,'');
 if(n.length<10)return out.textContent='❌ Number eka hariyata danna, 9477xxxxxxx wage';
+out.textContent='';choose.style.display='block'}
+async function start(method){
+let n=number.value.replace(/[^0-9]/g,'');
+choose.style.display='none';
 out.textContent='⏳ Poddak inna...';code.textContent='';qrbox.style.display='none';
 let r=await fetch('/pair',{method:'POST',headers:{'Content-Type':'application/json'},
 body:JSON.stringify({number:n,method})});
@@ -312,7 +315,8 @@ out.textContent='🟢 CONNECTED! WhatsApp eke connected msg eka balanna'}
 else if(q.qr){qrbox.style.display='block';out.textContent='📷 QR eka scan karanna';
 qrimg.src='https://api.qrserver.com/v1/create-qr-code/?size=300x300&data='+encodeURIComponent(q.qr)}
 },2000)}}
-</script></body></html>`));
+</script></body></html>`);
+}
 
 const auth = (req, res, next) => {
   const given = req.headers['x-admin-password'] || '';
@@ -392,7 +396,7 @@ a{color:#22d3ee}
 <button onclick="save()">💾 SAVE SETTINGS</button>
 <button class="danger" onclick="restart()">🔄 RESTART BOT</button>
 </div><p id="out"></p>
-<p style="text-align:center"><a href="/connect">🔗 Connect Page (QR / Pair Code)</a></p>
+<p style="text-align:center"><a href="/">🔗 Pair Page</a></p>
 </div><div class="foot">POWERED BY ACE MINI V2</div></div>
 <script>
 const H=()=>({'Content-Type':'application/json','x-admin-password':pw.value});
