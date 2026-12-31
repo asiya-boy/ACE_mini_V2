@@ -170,7 +170,6 @@ else if (code !== DisconnectReason.loggedOut) setTimeout(() => connectBot(), 300
         if (settings.mode === 'inbox' && isGroup && !owner) continue;
         if (settings.mode === 'group' && !isGroup && !owner) continue;
 
-        if (cmd === 'ping') { await reply('🏓 Pong!'); continue; }
         if (cmd === 'alive') {
           const now = new Date();
           const date = now.toLocaleDateString('en-GB', { timeZone: 'Asia/Colombo' });
@@ -178,7 +177,7 @@ else if (code !== DisconnectReason.loggedOut) setTimeout(() => connectBot(), 300
           const alive =
 `乂  *${settings.botName.split('').join(' ')}*
 
-┌  ◦  *User* : 𝒂𝒖𝒓𝒂_𝑨𝑪𝑬..⤇
+┌  ❦  *User* : 
 │  ◦  *Mode* : ${settings.mode}
 │  ◦  *Commands* : ${plugins.length + 4} Total
 │  ◦  *Date* : ${date}
