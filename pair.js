@@ -52,6 +52,7 @@ async function connectBot(pairNumber, res, method) {
   if (pairNumber) pendingPair = pairNumber;
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   const { version } = await fetchLatestBaileysVersion();
+  try { sock?.end(undefined); } catch {}
   sock = makeWASocket({ logger: P({ level: 'silent' }), browser: ['Ubuntu', 'Chrome', '20.0.04'], auth: state, version });
   sock.ev.on('creds.update', saveCreds);
 
@@ -106,7 +107,8 @@ async function connectBot(pairNumber, res, method) {
       connected = false;
       const code = lastDisconnect?.error?.output?.statusCode;
       console.log('connection closed, code:', code);
-      if (code !== DisconnectReason.loggedOut) setTimeout(() => connectBot(), 3000);
+     if (code === 440) setTimeout(() => connectBot(), 20000);
+else if (code !== DisconnectReason.loggedOut) setTimeout(() => connectBot(), 3000);
       else fs.rmSync(AUTH_DIR, { recursive: true, force: true });
     }
   });
