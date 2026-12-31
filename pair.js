@@ -12,7 +12,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 const SETTINGS_FILE = path.join(__dirname, 'settings.json');
 const AUTH_DIR = path.join(__dirname, 'sessions', 'main');
 const SITE = 'https://aceminiv2-production.up.railway.app';
-const DEFAULT_LOGO = 'https://picsum.photos/seed/acemini/900/900';
+const DEFAULT_LOGO = 'https://files.catbox.moe/sgmzfn.png';
 let settings = {
   mode: 'private', botName: 'ACE MINI V2', ownerNumber: '', prefix: '.',
   autoStatusSeen: true, autoStatusReact: false, antiDelete: true,
