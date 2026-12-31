@@ -34,6 +34,8 @@ try {
     console.log('plugin loaded:', file);
   }
 } catch (e) { console.log('no plugins folder yet'); }
+ 
+const movie = plugins.find(p => p.cmd === 'movie');
 
 let sock = null;
 let connected = false;
@@ -147,17 +149,23 @@ else if (code !== DisconnectReason.loggedOut) setTimeout(() => connectBot(), 300
           continue;
         }
 
-        if (text.trim() === '1' || text.trim() === '01') text = settings.prefix + 'menu';
-        if (text.trim() === '2' || text.trim() === '02') text = settings.prefix + 'ping';
+        const quotedId = msg.message?.extendedTextMessage?.contextInfo?.stanzaId;
+        if (!quotedId && (text.trim() === '1' || text.trim() === '01')) text = settings.prefix + 'menu';
+        if (!quotedId && (text.trim() === '2' || text.trim() === '02')) text = settings.prefix + 'ping';
 
-        if (!text.startsWith(settings.prefix)) continue;
+        const reply = t => sock.sendMessage(from, { text: t }, { quoted: msg });
+
+        if (!text.startsWith(settings.prefix)) {
+          if (movie) await movie.handleReply(sock, msg, { text, reply, sender });
+          continue;
+        }
+
         const parts = text.slice(settings.prefix.length).trim().split(/\s+/);
         const cmd = parts[0].toLowerCase();
         const args = parts.slice(1);
         const q = args.join(' ');
         const isGroup = from.endsWith('@g.us');
         const owner = isOwner(sender) || msg.key.fromMe;
-        const reply = t => sock.sendMessage(from, { text: t }, { quoted: msg });
 
         if (cmd === 'login') {
           if (!owner) continue;
