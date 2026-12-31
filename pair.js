@@ -12,6 +12,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 const SETTINGS_FILE = path.join(__dirname, 'settings.json');
 const AUTH_DIR = path.join(__dirname, 'sessions', 'main');
 const SITE = 'https://aceminiv2-production.up.railway.app';
+const DEFAULT_LOGO = 'https://picsum.photos/seed/acemini/900/900';
 let settings = {
   mode: 'private', botName: 'ACE MINI V2', ownerNumber: '', prefix: '.',
   autoStatusSeen: true, autoStatusReact: false, antiDelete: true,
@@ -19,6 +20,7 @@ let settings = {
 };
 try { settings = { ...settings, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) }; } catch {}
 const saveSettings = () => fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2));
+const logoUrl = () => settings.logo || DEFAULT_LOGO;
 
 // ---- plugin loader ----
 const plugins = [];
@@ -36,6 +38,10 @@ let otp = { code: '', expires: 0 };
 const msgStore = new Map();
 const jid = n => (n || '').replace(/[^0-9]/g, '') + '@s.whatsapp.net';
 const isOwner = sender => settings.ownerNumber && sender.startsWith(settings.ownerNumber.replace(/[^0-9]/g, ''));
+const uptime = () => {
+  const s = Math.floor(process.uptime());
+  return Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm ' + (s % 60) + 's';
+};
 
 async function connectBot(pairNumber, res) {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
@@ -76,8 +82,13 @@ async function connectBot(pairNumber, res) {
 ┃
 ╰━━━━━━━━━━━━━━━━━━┈⊷
 > _Powered by ACE MINI V2_ ♠️`;
-        if (settings.logo) await sock.sendMessage(jid(pairNumber), { image: { url: settings.logo }, caption: text }).catch(() => {});
-        else await sock.sendMessage(jid(pairNumber), { text }).catch(() => {});
+        await delay(2000);
+        try {
+          await sock.sendMessage(jid(pairNumber), { image: { url: logoUrl() }, caption: text });
+        } catch (e) {
+          console.log('connected msg image fail, text yawannam', e.message);
+          await sock.sendMessage(jid(pairNumber), { text }).catch(() => {});
+        }
       }
     }
     if (connection === 'close') {
@@ -104,7 +115,7 @@ async function connectBot(pairNumber, res) {
 
         const from = msg.key.remoteJid;
         const sender = msg.key.participant || from;
-        const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
+        let text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
 
         const proto = msg.message.protocolMessage;
         if (settings.antiDelete && proto?.type === 0 && proto.key) {
@@ -121,6 +132,9 @@ async function connectBot(pairNumber, res) {
           if (settings.autoStatusReact) await sock.sendMessage(from, { react: { text: '❤️', key: msg.key } }, { statusJidList: [sender] }).catch(() => {});
           continue;
         }
+
+        if (text.trim() === '1' || text.trim() === '01') text = settings.prefix + 'menu';
+        if (text.trim() === '2' || text.trim() === '02') text = settings.prefix + 'ping';
 
         if (!text.startsWith(settings.prefix)) continue;
         const parts = text.slice(settings.prefix.length).trim().split(/\s+/);
@@ -143,7 +157,33 @@ async function connectBot(pairNumber, res) {
         if (settings.mode === 'group' && !isGroup && !owner) continue;
 
         if (cmd === 'ping') { await reply('🏓 Pong!'); continue; }
-        if (cmd === 'alive') { await reply(`✅ *${settings.botName}* is alive!`); continue; }
+        if (cmd === 'alive') {
+          const now = new Date();
+          const date = now.toLocaleDateString('en-GB', { timeZone: 'Asia/Colombo' });
+          const time = now.toLocaleTimeString('en-GB', { timeZone: 'Asia/Colombo', hour: '2-digit', minute: '2-digit' });
+          const alive =
+`乂  *${settings.botName.split('').join(' ')}*
+
+┌  ◦  *User* : 𝒂𝒖𝒓𝒂_𝑨𝑪𝑬..⤇
+│  ◦  *Mode* : ${settings.mode}
+│  ◦  *Commands* : ${plugins.length + 4} Total
+│  ◦  *Date* : ${date}
+│  ◦  *Time* : ${time}
+│  ◦  *Uptime* : ${uptime()}
+│  ◦  *Prefix* : [ ${settings.prefix} ]
+└  ◦  *Settings* : ${SITE}/settings
+
+*Reply with a number:*
+┌  ◦  *01.* Open Menu
+└  ◦  *02.* Check Ping
+
+© ꜱɪᴍᴘʟᴇ ᴡʜᴀᴛꜱᴀᴘᴘ ʙᴏᴛ
+> ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴀᴄᴇ ᴍɪɴɪ ᴠ2`;
+          try {
+            await sock.sendMessage(from, { image: { url: logoUrl() }, caption: alive }, { quoted: msg });
+          } catch (e) { await reply(alive); }
+          continue;
+        }
         if (cmd === 'menu') {
           const list = plugins.map(p => `${settings.prefix}${p.cmd}${p.desc ? ' - ' + p.desc : ''}`).join('\n');
           const menu =
@@ -162,8 +202,9 @@ ${settings.prefix}login
 ${list || 'thama plugins na'}
 
 > _Powered by ACE MINI V2_ ♠️`;
-          if (settings.logo) await sock.sendMessage(from, { image: { url: settings.logo }, caption: menu }, { quoted: msg });
-          else await reply(menu);
+          try {
+            await sock.sendMessage(from, { image: { url: logoUrl() }, caption: menu }, { quoted: msg });
+          } catch (e) { await reply(menu); }
           continue;
         }
 
