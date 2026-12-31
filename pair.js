@@ -244,75 +244,121 @@ app.get('/api/qr', (req, res) => res.json({ qr: currentQR, connected }));
 
 function connectPage(req, res) {
   res.send(`<!doctype html><html><head>
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>ACE MINI V2 | Connect</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>ACE MINI V2</title>
 <style>
-*{box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif}
-body{margin:0;min-height:100vh;color:#fff;padding:24px 16px 40px;
-background:radial-gradient(600px 300px at 20% 0%,rgba(124,58,237,.45),transparent),
-radial-gradient(600px 300px at 90% 20%,rgba(6,182,212,.35),transparent),#05050d}
-.wrap{max-width:460px;margin:auto}
-.logo{text-align:center;font-size:54px;filter:drop-shadow(0 0 18px #7c3aed)}
-h1{text-align:center;margin:4px 0 2px;letter-spacing:3px;font-size:28px;
-background:linear-gradient(90deg,#a78bfa,#22d3ee);-webkit-background-clip:text;color:transparent}
-.sub{text-align:center;opacity:.6;font-size:12px;letter-spacing:4px;margin-bottom:18px}
-.card{background:rgba(255,255,255,.05);border:1px solid rgba(167,139,250,.35);border-radius:20px;
-padding:20px;backdrop-filter:blur(14px);box-shadow:0 0 35px rgba(124,58,237,.25)}
-label{display:block;font-size:12px;letter-spacing:2px;opacity:.7;margin:14px 0 6px;text-transform:uppercase}
-input{width:100%;padding:13px;border-radius:12px;border:1px solid rgba(255,255,255,.15);
-background:rgba(0,0,0,.4);color:#fff;font-size:16px;outline:none}
-.go{width:100%;padding:15px;margin-top:18px;border:0;border-radius:12px;cursor:pointer;
-font-weight:900;letter-spacing:2px;color:#fff;font-size:16px;
-background:linear-gradient(90deg,#7c3aed,#06b6d4);box-shadow:0 6px 24px rgba(124,58,237,.45)}
-#choose{display:none;margin-top:18px}
-#choose p{text-align:center;opacity:.8;margin:0 0 12px}
-.opt{width:100%;padding:16px;margin-top:10px;border-radius:14px;cursor:pointer;color:#fff;
-border:1px solid rgba(167,139,250,.5);background:rgba(0,0,0,.4);font-size:16px;font-weight:800}
-.opt small{display:block;font-weight:400;opacity:.6;margin-top:4px;font-size:12px}
-.opt:active{background:linear-gradient(90deg,#7c3aed,#06b6d4)}
-#out{text-align:center;min-height:24px;color:#22d3ee;margin-top:16px}
-#code{text-align:center;font-size:34px;font-weight:900;letter-spacing:4px;margin:10px 0}
+*{box-sizing:border-box;font-family:'Courier New',monospace}
+body{margin:0;min-height:100vh;color:#0ff;background:#000;overflow-x:hidden;padding:20px 14px 40px}
+#matrix{position:fixed;inset:0;z-index:0;opacity:.55}
+.wrap{max-width:470px;margin:auto;position:relative;z-index:2}
+.logoWrap{text-align:center;margin-top:8px}
+.logoWrap img{width:190px;height:190px;object-fit:cover;border-radius:50%;
+border:3px solid #0ff;animation:pulse 2s infinite,floaty 3s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 18px #0ff,0 0 45px #7c3aed}50%{box-shadow:0 0 38px #0ff,0 0 90px #7c3aed}}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+h1{text-align:center;font-size:34px;letter-spacing:5px;margin:14px 0 2px;color:#fff;
+text-shadow:0 0 12px #0ff,0 0 32px #7c3aed;animation:glitch 2.4s infinite}
+@keyframes glitch{0%,92%,100%{transform:none}94%{transform:translateX(-3px)}96%{transform:translateX(3px)}}
+.sub{text-align:center;letter-spacing:6px;font-size:11px;color:#a78bfa;margin-bottom:16px}
+.term{background:rgba(0,10,10,.82);border:1px solid #0ff;border-radius:12px;padding:13px 15px;
+min-height:118px;font-size:13px;line-height:1.75;color:#22ff88;box-shadow:0 0 22px rgba(0,255,255,.35);
+white-space:pre-wrap;margin-bottom:16px}
+.term .cur{animation:blink .7s infinite}
+@keyframes blink{50%{opacity:0}}
+.card{background:rgba(5,5,20,.86);border:1px solid rgba(0,255,255,.55);border-radius:18px;
+padding:20px;backdrop-filter:blur(10px);box-shadow:0 0 32px rgba(124,58,237,.55)}
+label{display:block;font-size:11px;letter-spacing:3px;color:#a78bfa;margin:0 0 7px}
+input{width:100%;padding:14px;border-radius:10px;border:1px solid #0ff;background:#000;
+color:#0ff;font-size:17px;outline:none;font-family:inherit}
+input:focus{box-shadow:0 0 16px #0ff}
+.go{width:100%;padding:16px;margin-top:16px;border:0;border-radius:12px;cursor:pointer;color:#fff;
+font-weight:900;letter-spacing:3px;font-size:16px;font-family:inherit;position:relative;overflow:hidden;
+background:linear-gradient(90deg,#7c3aed,#06b6d4,#7c3aed);background-size:200% 100%;
+animation:slide 2s linear infinite;box-shadow:0 0 26px rgba(6,182,212,.7)}
+@keyframes slide{to{background-position:200% 0}}
+.go:active{transform:scale(.97)}
+#choose{display:none;margin-top:18px;animation:pop .35s ease}
+@keyframes pop{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+#choose p{text-align:center;color:#fff;margin:0 0 6px;letter-spacing:1px}
+.opt{width:100%;padding:17px;margin-top:11px;border-radius:14px;cursor:pointer;color:#0ff;
+border:1px solid #0ff;background:rgba(0,20,30,.75);font-size:16px;font-weight:900;
+font-family:inherit;letter-spacing:2px;transition:.2s;box-shadow:inset 0 0 18px rgba(0,255,255,.15)}
+.opt small{display:block;font-weight:400;opacity:.65;margin-top:5px;font-size:11px;letter-spacing:1px}
+.opt:active{background:linear-gradient(90deg,#7c3aed,#06b6d4);color:#fff;transform:scale(.98)}
+#out{text-align:center;min-height:24px;color:#22ff88;margin-top:16px}
+#code{text-align:center;font-size:35px;font-weight:900;letter-spacing:5px;color:#fff;
+text-shadow:0 0 18px #0ff;margin:8px 0}
 #qrbox{text-align:center;display:none}
-#qrbox img{width:270px;height:270px;background:#fff;padding:10px;border-radius:16px}
-.hint{opacity:.6;font-size:13px;text-align:center;line-height:1.6}
-.foot{text-align:center;opacity:.4;font-size:11px;letter-spacing:2px;margin-top:18px}
-a{color:#22d3ee}
-</style></head><body><div class="wrap">
-<div class="logo">♠️</div><h1>ACE MINI V2</h1><div class="sub">CONNECT BOT</div>
+#qrbox img{width:270px;height:270px;background:#fff;padding:10px;border-radius:16px;
+box-shadow:0 0 30px #0ff}
+.hint{opacity:.65;font-size:12px;text-align:center;line-height:1.7;color:#c4b5fd}
+.foot{text-align:center;opacity:.45;font-size:10px;letter-spacing:3px;margin-top:18px}
+a{color:#0ff}
+.scan{height:3px;background:linear-gradient(90deg,transparent,#0ff,transparent);
+animation:scan 2.2s ease-in-out infinite;margin:12px 0}
+@keyframes scan{0%,100%{opacity:.15;transform:scaleX(.4)}50%{opacity:1;transform:scaleX(1)}}
+</style></head><body>
+<canvas id="matrix"></canvas>
+<div class="wrap">
+<div class="logoWrap"><img src="https://files.catbox.moe/sgmzfn.png" alt="ACE MINI V2"></div>
+<h1>ACE MINI V2</h1><div class="sub">♠ WHATSAPP BOT SYSTEM ♠</div>
+<div class="scan"></div>
+<div class="term" id="term"></div>
 <div class="card">
-<label>WhatsApp Number</label>
+<label>&gt; WHATSAPP_NUMBER</label>
 <input id="number" inputmode="numeric" placeholder="9477xxxxxxx">
-<button class="go" id="pairBtn" onclick="showChoose()">🔗 PAIR</button>
+<button class="go" onclick="showChoose()">⚡ PAIR ⚡</button>
 <div id="choose">
-<p>Kohomada connect karanne?</p>
-<button class="opt" onclick="start('code')">🔢 PAIR CODE<small>Code ekak WhatsApp eke gahanna</small></button>
-<button class="opt" onclick="start('qr')">📷 QR CODE<small>QR eka scan karanna</small></button>
+<p>SELECT CONNECTION METHOD_</p>
+<button class="opt" onclick="start('code')">🔢 PAIR CODE<small>ENTER CODE IN WHATSAPP</small></button>
+<button class="opt" onclick="start('qr')">📷 QR CODE<small>SCAN QR TO CONNECT</small></button>
 </div>
 <p id="out"></p><div id="code"></div>
 <div id="qrbox"><img id="qrimg"><p class="hint">WhatsApp &gt; Settings &gt; Linked Devices &gt; Link a Device<br>QR eka scan karanna. expire unoth auto aluth ekak ei.</p></div>
-<p class="hint"><a href="/settings">⚙️ Settings Panel</a></p>
-</div><div class="foot">POWERED BY ACE MINI V2</div></div>
+<p class="hint"><a href="/settings">[ ⚙ SETTINGS PANEL ]</a></p>
+</div><div class="foot">POWERED BY ACE MINI V2 ♠ AURA_ACE</div></div>
 <script>
+// matrix rain
+const cv=document.getElementById('matrix'),ctx=cv.getContext('2d');
+let cols,drops;const chars='ACE01♠<>/{}#$%&*';
+function resize(){cv.width=innerWidth;cv.height=innerHeight;cols=Math.floor(cv.width/16);
+drops=Array(cols).fill(0).map(()=>Math.random()*40)}
+resize();addEventListener('resize',resize);
+setInterval(()=>{ctx.fillStyle='rgba(0,0,0,.08)';ctx.fillRect(0,0,cv.width,cv.height);
+ctx.font='15px monospace';
+for(let i=0;i<cols;i++){ctx.fillStyle=Math.random()>.92?'#a78bfa':'#00ff88';
+ctx.fillText(chars[Math.floor(Math.random()*chars.length)],i*16,drops[i]*16);
+if(drops[i]*16>cv.height&&Math.random()>.976)drops[i]=0;drops[i]++}},55);
+// terminal typing
+const lines=['> boot ACE_MINI_V2.sys ........ OK','> loading plugins ............ OK',
+'> matrix core ................ ONLINE','> secure connection .......... READY',
+'> enter number & press PAIR_'];
+let li=0,ci=0,txt='';
+(function type(){const term=document.getElementById('term');
+if(li<lines.length){if(ci<=lines[li].length){term.innerHTML=txt+lines[li].slice(0,ci)+'<span class="cur">█</span>';ci++;setTimeout(type,26)}
+else{txt+=lines[li]+'\\n';li++;ci=0;setTimeout(type,240)}}
+else term.innerHTML=txt+'<span class="cur">█</span>'})();
 let timer=null;
 function showChoose(){
 let n=number.value.replace(/[^0-9]/g,'');
-if(n.length<10)return out.textContent='❌ Number eka hariyata danna, 9477xxxxxxx wage';
-out.textContent='';choose.style.display='block'}
+if(n.length<10)return out.textContent='[ERROR] Number eka hariyata danna, 9477xxxxxxx wage';
+out.textContent='';choose.style.display='block';
+choose.scrollIntoView({behavior:'smooth'})}
 async function start(method){
 let n=number.value.replace(/[^0-9]/g,'');
 choose.style.display='none';
-out.textContent='⏳ Poddak inna...';code.textContent='';qrbox.style.display='none';
+out.textContent='[....] Poddak inna...';code.textContent='';qrbox.style.display='none';
 let r=await fetch('/pair',{method:'POST',headers:{'Content-Type':'application/json'},
 body:JSON.stringify({number:n,method})});
 let d=await r.json();
-if(d.error)return out.textContent='❌ '+d.error;
-if(method==='code'){out.textContent='✅ Me code eka WhatsApp eke danna:';code.textContent=d.code}
-else{out.textContent='⏳ QR eka hadenawa...';
+if(d.error)return out.textContent='[ERROR] '+d.error;
+if(method==='code'){out.textContent='[OK] Me code eka WhatsApp eke danna:';code.textContent=d.code}
+else{out.textContent='[....] QR eka hadenawa...';
 clearInterval(timer);
 timer=setInterval(async()=>{
 let q=await (await fetch('/api/qr')).json();
 if(q.connected){clearInterval(timer);qrbox.style.display='none';
-out.textContent='🟢 CONNECTED! WhatsApp eke connected msg eka balanna'}
-else if(q.qr){qrbox.style.display='block';out.textContent='📷 QR eka scan karanna';
+out.textContent='[ONLINE] CONNECTED! WhatsApp eke connected msg eka balanna'}
+else if(q.qr){qrbox.style.display='block';out.textContent='[SCAN] QR eka scan karanna';
 qrimg.src='https://api.qrserver.com/v1/create-qr-code/?size=300x300&data='+encodeURIComponent(q.qr)}
 },2000)}}
 </script></body></html>`);
